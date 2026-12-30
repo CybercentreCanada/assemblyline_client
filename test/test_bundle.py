@@ -1,4 +1,3 @@
-
 import os
 import pytest
 
@@ -7,6 +6,7 @@ try:
     from utils import random_id_from_collection
 except ImportError:
     import sys
+
     if sys.version_info < (3, 0):
         pytestmark = pytest.mark.skip
     else:
@@ -15,50 +15,50 @@ except ImportError:
 
 # noinspection PyUnusedLocal
 def test_create_to_file(datastore, client):
-    submission_id = random_id_from_collection(datastore, 'submission')
+    submission_id = random_id_from_collection(datastore, "submission")
     tested_bundle = "/tmp/bundle_{}".format(submission_id)
     try:
         client.bundle.create(submission_id, tested_bundle)
 
-        assert open(tested_bundle, 'rb').read(4) == b'CART'
+        assert open(tested_bundle, "rb").read(4) == b"CART"
     finally:
         os.unlink(tested_bundle)
 
 
 # noinspection PyUnusedLocal
 def test_create_alert_to_file(datastore, client):
-    alert_id = random_id_from_collection(datastore, 'alert')
+    alert_id = random_id_from_collection(datastore, "alert")
     tested_bundle = "/tmp/bundle_alert_{}".format(alert_id)
     try:
         client.bundle.create(alert_id, tested_bundle, use_alert=True)
 
-        assert open(tested_bundle, 'rb').read(4) == b'CART'
+        assert open(tested_bundle, "rb").read(4) == b"CART"
     finally:
         os.unlink(tested_bundle)
 
 
 # noinspection PyUnusedLocal
 def test_create_to_file_using_object(datastore, client):
-    submission_id = random_id_from_collection(datastore, 'submission')
+    submission_id = random_id_from_collection(datastore, "submission")
     tested_bundle = "/tmp/bundle_{}_fobj".format(submission_id)
     try:
         client.bundle.create(submission_id, open(tested_bundle, "wb"))
 
-        assert open(tested_bundle, 'rb').read(4) == b'CART'
+        assert open(tested_bundle, "rb").read(4) == b"CART"
     finally:
         os.unlink(tested_bundle)
 
 
 # noinspection PyUnusedLocal
 def test_create_raw(datastore, client):
-    submission_id = random_id_from_collection(datastore, 'submission')
+    submission_id = random_id_from_collection(datastore, "submission")
     data = client.bundle.create(submission_id)
 
-    assert data[:4] == b'CART'
+    assert data[:4] == b"CART"
 
 
 def test_import(datastore, client):
-    submission_id = random_id_from_collection(datastore, 'submission')
+    submission_id = random_id_from_collection(datastore, "submission")
     tested_bundle = "/tmp/bundle_{}".format(submission_id)
 
     try:
@@ -72,7 +72,7 @@ def test_import(datastore, client):
         client.bundle.import_bundle(tested_bundle, exist_ok=True)
 
         # Delete submission
-        datastore.delete_submission_tree(submission_id)
+        datastore.submission.delete(submission_id)
         datastore.submission.commit()
 
         # Test normal import

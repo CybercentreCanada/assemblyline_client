@@ -32,37 +32,30 @@ jobs:
           python.version: "3.12"
         Python3_13:
           python.version: "3.13"
-    timeoutInMinutes: 10
+        Python3_14:
+          python.version: "3.14"
+    timeoutInMinutes: 20
     steps:
-      - task: UsePythonVersion@0
-        displayName: Set python version
-        inputs:
-          versionSpec: "$(python.version)"
+      - checkout: self
+        fetchDepth: 0
+        fetchTags: true
       - script: |
-          set -x  # Echo commands before they are run
-          # For debugging, echo the tag we are using to make sure it is correct
-          echo $TAG
-
-          # Start up dependencies ($TAG should pull the respective version of the AL containers)
-          sudo docker compose -f test/docker-compose.yml up -d
-
-          # Install configuration & classification files
-          sudo mkdir -p /etc/assemblyline/
-          sudo cp test/config/config.yml /etc/assemblyline/config.yml
-          sudo cp test/config/classification.yml /etc/assemblyline/classification.yml
-
-          # Install dependency packages
-          sudo apt-get update
-          sudo apt-get install -y wget
-
-          # Wait for the service containers to come online
-          wget https://localhost --no-check-certificate --timeout=2 --retry-on-http-error=502 --waitretry=10 --retry-connrefused
-        displayName: Setup Environment
+          docker compose up -d --wait $(docker compose config --services | grep -v '^pytest$')
+        displayName: Setup environment
+        workingDirectory: $(System.DefaultWorkingDirectory)/test
+        env:
+          PYTHON_VERSION: $(python.version)
       - script: |
-          sudo env "PATH=$PATH" "PIP_USE_PEP517=true" python -m pip install --pre assemblyline
-          sudo env "PATH=$PATH" "PIP_USE_PEP517=true" python -m pip install --no-cache-dir -e . -r test/requirements.txt
-        displayName: Install assemblyline_client
-      - script: |
-          export ASSEMBLYLINE_VERSION=$(docker container run --rm cccs/assemblyline-ui:$TAG bash -c 'echo -n "$ASSEMBLYLINE_VERSION"')
-          pytest -rsx -vv
+          set -e
+          docker compose run --rm --no-deps -e CI=true -e "PYTEST_ADDOPTS=--durations=10 -rsx --color=yes --junitxml=/opt/al_client/test/test-results.xml" pytest
         displayName: Test
+        workingDirectory: $(System.DefaultWorkingDirectory)/test
+        env:
+          PYTHON_VERSION: $(python.version)
+      - task: PublishTestResults@2
+        condition: always()
+        displayName: Publish test results
+        inputs:
+          testResultsFiles: "test/test-results.xml"
+          searchFolder: $(System.DefaultWorkingDirectory)
+          testRunTitle: "python$(python.version)"
