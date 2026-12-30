@@ -14,12 +14,15 @@ stages:
       - job: build_package
         displayName: Build Package
         steps:
+          - checkout: self
+            fetchDepth: 0
+            fetchTags: true
           - task: UsePythonVersion@0
             displayName: Set python version
             inputs: { versionSpec: 3.11 }
           - script: |
-              sudo env "PATH=$PATH" "PIP_USE_PEP517=true" python -m pip install --no-cache-dir -U wheel pip
-              python setup.py bdist_wheel
+              sudo env "PATH=$PATH" "PIP_USE_PEP517=true" python -m pip install --no-cache-dir -U build pip
+              python -m build --wheel
           - publish: $(System.DefaultWorkingDirectory)/dist/
             artifact: dist
           - publish: $(System.DefaultWorkingDirectory)/pipelines/

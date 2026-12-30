@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=70.1", "setuptools_scm>=8"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "assemblyline-client"
+dynamic = ["version"]
+description = "Assemblyline v4 client library"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [
+    { name = "CSE-CST Assemblyline development team", email = "assemblyline@cyber.gc.ca" },
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Topic :: Software Development :: Libraries",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "pycryptodome",
+    "requests",
+    "requests[security]",
+    "python-baseconv",
+    "python-socketio[client]",
+    "socketio-client",
+]
+keywords = [
+    "development",
+    "assemblyline",
+    "client",
+    "gc",
+    "canada",
+    "cse-cst",
+    "cse",
+    "cst",
+]
+
+[project.optional-dependencies]
+test = ["pytest", "cart", "assemblyline"]
+
+[project.urls]
+Homepage = "https://github.com/CybercentreCanada/assemblyline_client"
+
+[project.scripts]
+al-submit = "assemblyline_client.submit:main"
+
+[tool.setuptools_scm]
+
+[tool.setuptools.packages.find]
+include = ["assemblyline_client*"]
+
+[tool.distutils.bdist_wheel]
+universal = true
