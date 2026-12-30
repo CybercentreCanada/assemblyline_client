@@ -40,63 +40,52 @@ stages:
               python.version: "3.12"
             Python3_13:
               python.version: "3.13"
-        timeoutInMinutes: 10
+            Python3_14:
+              python.version: "3.14"
+        timeoutInMinutes: 20
         steps:
           - checkout: none
-          - task: UsePythonVersion@0
-            displayName: Set python version
-            inputs:
-              versionSpec: "$(python.version)"
           - download: current
             artifact: dist
           - download: current
-            artifact: pipelines
-          - download: current
             artifact: test
           - script: |
-              set -x  # Echo commands before they are run
-              # Check which version we are building
-              export VERSION=${BUILD_SOURCEBRANCH#"refs/tags/v"}
-              if [[ "$VERSION" == *dev* ]]; then
+              set -e
+              if [[ "${BUILD_SOURCEBRANCH#refs/tags/v}" == *dev* ]]; then
                   export TAG=latest
               else
                   export TAG=stable
               fi
-              # Start up dependencies ($TAG should pull the respective version of the AL containers)
-              sudo docker compose -f test/docker-compose.yml up -d
-
-              # Install configuration & classification file
-              sudo mkdir -p /etc/assemblyline/
-              sudo cp $(Pipeline.Workspace)/test/config/config.yml /etc/assemblyline/config.yml
-              sudo cp $(Pipeline.Workspace)/test/config/classification.yml /etc/assemblyline/classification.yml
-
-              # Install depedency packages
-              sudo apt-get update
-              sudo apt-get install -y wget
-
-              # Wait for the service containers to come online
-              wget https://localhost --no-check-certificate --timeout=2 --retry-on-http-error=502 --waitretry=10 --retry-connrefused
-            workingDirectory: $(Pipeline.Workspace)
-            displayName: Setup Environment
-          - script: |
-              export VERSION=${BUILD_SOURCEBRANCH#"refs/tags/v"}
-              sudo env "PATH=$PATH" "PIP_USE_PEP517=true" python -m pip install -f dist/ "assemblyline-client[test]==${VERSION}"
-              sudo env "PATH=$PATH" "PIP_USE_PEP517=true" python -m pip install -r test/requirements.txt
-            workingDirectory: $(Pipeline.Workspace)
-            displayName: Install assemblyline_client
-          - script: |
-              set -x  # Echo commands before they are run
-              # Check which version we are building
-              export VERSION=${BUILD_SOURCEBRANCH#"refs/tags/v"}
-              if [[ "$VERSION" == *dev* ]]; then
-                  export TAG=latest
-              else
-                  export TAG=stable
-              fi
-              export ASSEMBLYLINE_VERSION=$(docker container run --rm cccs/assemblyline-ui:$TAG bash -c 'echo -n "$ASSEMBLYLINE_VERSION"')
-              pytest -rsx -vv
+              echo "##vso[task.setvariable variable=TAG]$TAG"
+              docker compose up -d --wait $(docker compose config --services | grep -v '^pytest$')
+            displayName: Setup environment
             workingDirectory: $(Pipeline.Workspace)/test
+            env:
+              PYTHON_VERSION: $(python.version)
+          - script: |
+              set -e
+              ASSEMBLYLINE_VERSION=$(docker container run --rm "cccs/assemblyline-ui:$TAG" bash -c 'echo -n "$ASSEMBLYLINE_VERSION"')
+              export ASSEMBLYLINE_VERSION
+              docker compose run --rm --no-deps -e CI=true -e ASSEMBLYLINE_VERSION pytest sh -c '
+                set -e
+                apt-get update && apt-get install -y gcc
+                set -- /opt/al_client/dist/*.whl
+                test "$#" -eq 1 && test -f "$1"
+                pip install "$1[test]" -r /opt/al_client/test/requirements.txt
+                cd /opt/al_client/test
+                pytest --durations=10 -rsx -vv --color=yes --junitxml=/opt/al_client/test/test-results.xml
+              '
             displayName: Test
+            workingDirectory: $(Pipeline.Workspace)/test
+            env:
+              PYTHON_VERSION: $(python.version)
+          - task: PublishTestResults@2
+            condition: always()
+            displayName: Publish test results
+            inputs:
+              testResultsFiles: "test/test-results.xml"
+              searchFolder: $(Pipeline.Workspace)
+              testRunTitle: "python$(python.version)"
   - stage: deploy
     jobs:
       - job: deploy

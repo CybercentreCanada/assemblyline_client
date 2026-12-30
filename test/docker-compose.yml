@@ -11,6 +11,7 @@ services:
     environment:
       WORKERS: 1
       THREADS: 1
+      ASSEMBLYLINE_VERSION: "4.0.0.dev0"
     volumes:
       - ${PATH_REWRITE:-.}/config/:/etc/assemblyline/
     depends_on:
@@ -20,6 +21,11 @@ services:
         condition: service_healthy
       minio:
         condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import requests; requests.head(\"http://localhost:5000/healthz/live\", timeout=2).raise_for_status()' || exit 1"]
+      interval: 30s
+      timeout: 30s
+      retries: 3
     extra_hosts:
       - "localhost:host-gateway"
 
@@ -34,6 +40,11 @@ services:
         condition: service_healthy
       minio:
         condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import requests; requests.head(\"http://localhost:5002/healthz/live\", timeout=2).raise_for_status()' || exit 1"]
+      interval: 30s
+      timeout: 30s
+      retries: 3
     extra_hosts:
       - "localhost:host-gateway"
 
@@ -104,3 +115,20 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  pytest:
+    image: python:${PYTHON_VERSION:-3.14}-slim-trixie
+    environment:
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ${PATH_REWRITE:-.}/config/:/etc/assemblyline/
+      - ${PATH_REWRITE:-..}:/opt/al_client
+    working_dir: /opt/al_client
+    command: >
+      sh -c "apt update && apt install -y gcc git && git config --global --add safe.directory /opt/al_client && pip install --pre assemblyline && pip install -e .[test] && pytest -vv --full-trace"
+    depends_on:
+      al_ui:
+        condition: service_healthy
+      al_socketio:
+        condition: service_healthy
+    network_mode: "host"
