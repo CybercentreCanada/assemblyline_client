@@ -1,7 +1,9 @@
 import logging
-import socketio
 import time
 import warnings
+
+import requests
+import socketio
 
 from copy import deepcopy
 
@@ -34,6 +36,18 @@ class SocketIO(object):
         self._log.addHandler(self._stop_on_warning)
         self._verify = connection.verify
         self._silence_warnings = connection.silence_warnings
+
+    def _create_client(self):
+        # ``verify`` is either a bool or a path to a CA bundle. python-socketio's
+        # ``ssl_verify`` only carries bool semantics: a path passed there is merely
+        # truthy and the bundle itself is ignored. Engine.IO reads a custom CA
+        # bundle from ``http_session.verify``, so route a path through a session
+        # to make sure the configured bundle is actually used.
+        if isinstance(self._verify, str):
+            session = requests.Session()
+            session.verify = self._verify
+            return socketio.Client(http_session=session, ssl_verify=True, reconnection=False)
+        return socketio.Client(ssl_verify=self._verify, reconnection=False)
 
     # noinspection PyUnusedLocal,PyBroadException
     def _stop_callback(self, data):
@@ -85,7 +99,7 @@ This function wait indefinitely and calls the appropriate callback for each mess
             raise ClientError("At least one of the callbacks needs to be defined...", 400)
 
         def listen():
-            self._sio = socketio.Client(ssl_verify=False, reconnection=False)
+            self._sio = self._create_client()
             self._stop_on_warning.set_sio(self._sio)
 
             if alert_created_callback:
@@ -129,7 +143,7 @@ This function wait indefinitely and calls the appropriate callback for each mess
             raise ClientError("At least one of the callbacks needs to be defined...", 400)
 
         def listen():
-            self._sio = socketio.Client(ssl_verify=False, reconnection=False)
+            self._sio = self._create_client()
             self._stop_on_warning.set_sio(self._sio)
 
             if alerter_msg_callback:
@@ -178,7 +192,7 @@ This function wait indefinitely and calls the appropriate callback for each mess
             raise ClientError("At least one of the callbacks needs to be defined...", 400)
 
         def listen():
-            self._sio = socketio.Client(ssl_verify=False, reconnection=False)
+            self._sio = self._create_client()
             self._stop_on_warning.set_sio(self._sio)
 
             if ingested_callback is not None:
@@ -219,7 +233,7 @@ This function wait indefinitely and calls the appropriate callback for each mess
             raise ClientError("At least one of the callbacks needs to be defined...", 400)
 
         def listen():
-            self._sio = socketio.Client(ssl_verify=False, reconnection=False)
+            self._sio = self._create_client()
             self._stop_on_warning.set_sio(self._sio)
 
             if result_callback:
